@@ -1,3 +1,3 @@
-FROM swift:6.4.3-bookworm@sha256:747df595c7565d6130f8eaf76415f39acd7575dd4fe12f01fbab2195797769c1
+FROM swift:6.4.3-bookworm@sha256:92d8f5e313f768e936e0944ceca3c31bd93ff5be9d7453b4838098b49db8b38b
 
 CMD echo this is a dummy file used to automate dependency upgrades for plugins
