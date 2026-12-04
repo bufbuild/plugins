@@ -1,3 +1,3 @@
-FROM dart:3.14.1-sdk@sha256:03af67a8d531455f8389a37a5cc58db468406d85e4cbb14d320aa4dabb030c70
+FROM dart:3.14.2-sdk@sha256:5785392039a40391f13e9c437676e9801b2457e9345d62d262e00b4ac6c4b591
 
 CMD echo this is a dummy file used to automate dependency upgrades for plugins
