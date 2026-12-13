@@ -44,6 +44,7 @@ jobs:
         go-version-file: 'go.mod'
         check-latest: true
     - name: Calculate changed plugins and set PLUGINS env var from the commit being built
+      id: changed_plugins
       if: ${{ inputs.plugins == '' }}
       run: |
         # We only allow squash merges to main, so we only need to look one commit back.
@@ -85,3 +86,23 @@ jobs:
     - name: Push to GHCR
       if: github.repository == 'bufbuild/plugins'
       run: make dockerpush
+    - name: Generate Github Token
+      id: generate_issues_token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      if: ${{ failure() && github.repository == 'bufbuild/plugins' && github.ref == 'refs/heads/main' && (env.PLUGINS != '' || steps.changed_plugins.outcome != 'success') }}
+      with:
+        app-id: ${{ secrets.BUFBUILD_ISSUE_CREATOR_APP_ID }}
+        private-key: ${{ secrets.BUFBUILD_ISSUE_CREATOR_APP_KEY }}
+        permission-issues: write
+    - uses: dblock/create-a-github-issue@b52d8d3eb7cf842cad89507477f28a11e7dfef1f # v3.5.1
+      if: ${{ failure() && github.repository == 'bufbuild/plugins' && github.ref == 'refs/heads/main' && (env.PLUGINS != '' || steps.changed_plugins.outcome != 'success') }}
+      env:
+        GITHUB_TOKEN: ${{ steps.generate_issues_token.outputs.token }}
+        GITHUB_SERVER_URL: ${{ github.server_url }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_RUN_ID: ${{ github.run_id }}
+        GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+      with:
+        filename: .github/automatic-workflow-issue-template.md
+        update_existing: true
+        search_existing: open
