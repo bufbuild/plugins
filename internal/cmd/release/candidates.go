@@ -148,9 +148,12 @@ func (c *command) addGHCRCandidates(
 	candidates map[pluginNameVersion]struct{},
 ) ([]pluginNameVersion, error) {
 	packageToPlugin := make(map[string]string, len(allPlugins))
+	knownKeys := make(map[pluginNameVersion]struct{}, len(allPlugins))
 	for _, p := range allPlugins {
+		pluginName := p.Identity.Owner() + "/" + p.Identity.Plugin()
 		pkg := fmt.Sprintf("plugins-%s-%s", p.Identity.Owner(), p.Identity.Plugin())
-		packageToPlugin[pkg] = p.Identity.Owner() + "/" + p.Identity.Plugin()
+		packageToPlugin[pkg] = pluginName
+		knownKeys[pluginNameVersion{name: pluginName, version: p.PluginVersion}] = struct{}{}
 	}
 	var added []pluginNameVersion
 	for _, pkgName := range slices.Sorted(maps.Keys(packageToPlugin)) {
@@ -167,7 +170,7 @@ func (c *command) addGHCRCandidates(
 		if pkg.GetUpdatedAt().Before(since) {
 			continue
 		}
-		pkgAdded, err := c.addPackageVersionCandidates(ctx, ghClient, pkgName, packageToPlugin[pkgName], since, candidates)
+		pkgAdded, err := c.addPackageVersionCandidates(ctx, ghClient, pkgName, packageToPlugin[pkgName], since, knownKeys, candidates)
 		if err != nil {
 			return nil, err
 		}
@@ -176,14 +179,15 @@ func (c *command) addGHCRCandidates(
 	return sortedKeys(added), nil
 }
 
-// addPackageVersionCandidates adds one entry per semver tag found on any
-// package version updated after since. It returns the keys newly added to the
-// candidate set by this pass.
+// addPackageVersionCandidates adds one entry per tag naming a known plugin
+// version found on any package version updated after since. It returns the
+// keys newly added to the candidate set by this pass.
 func (c *command) addPackageVersionCandidates(
 	ctx context.Context,
 	ghClient *release.Client,
 	pkgName, pluginName string,
 	since time.Time,
+	knownKeys map[pluginNameVersion]struct{},
 	candidates map[pluginNameVersion]struct{},
 ) ([]pluginNameVersion, error) {
 	var added []pluginNameVersion
@@ -205,13 +209,7 @@ func (c *command) addPackageVersionCandidates(
 			if !ok || meta.Container == nil {
 				continue
 			}
-			for _, tag := range meta.Container.Tags {
-				// Skip moving tags (latest, v1, v1.2); only canonical semver
-				// corresponds to a plugin version directory.
-				if semver.Canonical(tag) != tag {
-					continue
-				}
-				key := pluginNameVersion{name: pluginName, version: tag}
+			for _, key := range knownTagKeys(pluginName, meta.Container.Tags, knownKeys) {
 				if _, exists := candidates[key]; exists {
 					continue
 				}
@@ -225,6 +223,20 @@ func (c *command) addPackageVersionCandidates(
 		opts.Page = resp.NextPage
 	}
 	return added, nil
+}
+
+// knownTagKeys returns the keys for tags that name a plugin version directory.
+// Plugin versions aren't always canonical semver (protocolbuffers uses vX.Y),
+// so tags are matched against known versions instead of parsed.
+func knownTagKeys(pluginName string, tags []string, knownKeys map[pluginNameVersion]struct{}) []pluginNameVersion {
+	var keys []pluginNameVersion
+	for _, tag := range tags {
+		key := pluginNameVersion{name: pluginName, version: tag}
+		if _, ok := knownKeys[key]; ok {
+			keys = append(keys, key)
+		}
+	}
+	return keys
 }
 
 // addPluginsEnvCandidates applies the PLUGINS env var as an escape hatch. The
