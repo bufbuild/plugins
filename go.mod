@@ -3,7 +3,7 @@ module github.com/bufbuild/plugins
 go 1.27
 
 require (
-	aead.dev/minisign v0.3.0
+	aead.dev/minisign v0.4.0
 	buf.build/go/app v0.3.0
 	buf.build/go/interrupt v1.1.0
 	buf.build/go/standard v0.1.1-0.20261123142522-61705666d6b1
@@ -14,7 +14,7 @@ require (
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v3 v3.0.6
-	golang.org/x/mod v0.43.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/sync v0.25.0
 )
 
